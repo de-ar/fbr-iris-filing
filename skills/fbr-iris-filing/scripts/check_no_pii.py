@@ -23,6 +23,10 @@ PATTERNS = {
     "phone": re.compile(r"(?<!\d)(?:\+92|0092|0)3\d{2}[-\s]?\d{7}(?!\d)"),
     "iban": re.compile(r"\bPK\d{2}[A-Za-z0-9]{16,}\b"),
 }
+# Metadata injected by `gh skill install` / `npx skills add` into a copy of SKILL.md.
+INSTALL_METADATA_RE = re.compile(
+    r"^\s+github-(?:path|pinned|ref|repo|repo-id|tree-sha):"
+)
 SKIP_DIRS = {".git", "__pycache__", "node_modules"}
 TEXT_SUFFIXES = {
     ".md", ".txt", ".py", ".json", ".jsonl", ".yaml", ".yml", ".csv",
@@ -33,6 +37,8 @@ TEXT_SUFFIXES = {
 def scan_text(text: str):
     hits = []
     for lineno, line in enumerate(text.splitlines(), 1):
+        if INSTALL_METADATA_RE.match(line):
+            continue
         clean = URL_RE.sub("", line)
         for name, rx in PATTERNS.items():
             for m in rx.finditer(clean):
@@ -75,8 +81,11 @@ def self_test() -> None:
         names = {h[2] for h in hits}
         assert "cnic" in names and "email" in names, hits
         good = Path(td) / "good.md"
+        synthetic_repo_id = "12345" + "67890"
         good.write_text(
-            "clean text\nhttps://example.pk/Docs/202611101511326308File.pdf\n",
+            "clean text\nhttps://example.pk/Docs/202611101511326308File.pdf\n"
+            "---\nname: example\nmetadata:\n"
+            f'    github-repo-id: "{synthetic_repo_id}"\n---\n',
             encoding="utf-8",
         )
         bad.unlink()
